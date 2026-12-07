@@ -10,6 +10,7 @@ import {
   notifyManuscriptStatusChange,
   type ManuscriptStatus,
 } from '@/lib/manuscript-notify';
+import { createNotification } from '@/lib/notify';
 import { createLogger } from '@/lib/logger';
 
 const logger = createLogger('EditorialManuscript');
@@ -101,6 +102,7 @@ export async function PUT(
         manuscriptId: id,
         manuscriptTitle: manuscript.title,
         authorName: `${manuscript.correspondingAuthor.firstName} ${manuscript.correspondingAuthor.lastName}`,
+        editorId: assignedEditor.id,
         editorFirstName: assignedEditor.firstName,
         editorName: `${assignedEditor.firstName} ${assignedEditor.lastName}`,
         editorEmail: assignedEditor.email,
@@ -128,6 +130,7 @@ async function notifyEditorAssigned({
   manuscriptId,
   manuscriptTitle,
   authorName,
+  editorId,
   editorFirstName,
   editorName,
   editorEmail,
@@ -135,6 +138,7 @@ async function notifyEditorAssigned({
   manuscriptId: string;
   manuscriptTitle: string;
   authorName: string;
+  editorId: string;
   editorFirstName: string;
   editorName: string;
   editorEmail: string;
@@ -150,6 +154,14 @@ async function notifyEditorAssigned({
       data: { manuscriptId, editorName },
       email: (recipient) =>
         getEditorAssignedEmailTemplate(manuscriptId, manuscriptTitle, recipient.firstName, editorName),
+    });
+
+    await createNotification({
+      userId: editorId,
+      type: 'MANUSCRIPT_ASSIGNED_TO_EDITOR',
+      title: 'Manuscript Assigned to You',
+      message: `You have been assigned to handle "${manuscriptTitle}" (submitted by ${authorName}).`,
+      data: JSON.stringify({ manuscriptId }),
     });
 
     try {

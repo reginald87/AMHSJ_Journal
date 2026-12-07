@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
+import { sendEmail, getEditorialBoardCredentialsEmailTemplate } from '@/lib/email';
 import { createLogger } from '@/lib/logger';
 
 const logger = createLogger('EditorialBoard');
@@ -77,7 +78,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No active journal found' }, { status: 400 });
     }
 
-    let user = await prisma.user.findUnique({ where: { email } });
+    const normalizedEmail = String(email).toLowerCase().trim();
+    const roleToUserRole: Record<string, string> = {
+      EDITOR_IN_CHIEF: 'EDITOR_IN_CHIEF',
+      DEPUTY_EDITOR_IN_CHIEF: 'DEPUTY_EDITOR_IN_CHIEF',
+      ASSOCIATE_EDITOR: 'ASSOCIATE_EDITOR',
+      EDITOR: 'EDITOR',
+      INTERNATIONAL_EDITOR: 'EDITOR',
+      REVIEWER: 'REVIEWER',
+    };
+    const mappedUserRole = roleToUserRole[role] || 'EDITOR';
+
+    let user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
     const userData = {
       firstName,
       lastName,
@@ -87,29 +99,40 @@ export async function POST(request: NextRequest) {
       orcid: orcid || null,
       bio: bio || null,
     };
+    let issuedPassword: string | null = null;
+    let isNewUser = false;
+
     if (!user) {
       const tempPassword = password || 'changeme123';
       user = await prisma.user.create({
         data: {
-          email,
+          email: normalizedEmail,
           ...userData,
-          role: 'EDITOR',
+          role: mappedUserRole as any,
           status: 'ACTIVE',
           passwordHash: await bcrypt.hash(tempPassword, 12),
           emailVerified: new Date(),
         },
       });
+      issuedPassword = tempPassword;
+      isNewUser = true;
     } else {
-      user = await prisma.user.update({
-        where: { email },
-        data: userData,
-      });
-      if (password && user.passwordHash !== (await bcrypt.hash(password, 12))) {
-        await prisma.user.update({
-          where: { email },
-          data: { passwordHash: await bcrypt.hash(password, 12) },
-        });
+      const updateData: Record<string, unknown> = {
+        ...userData,
+        status: 'ACTIVE',
+        emailVerified: user.emailVerified ?? new Date(),
+      };
+      if (user.role === 'AUTHOR' || user.role === 'REVIEWER') {
+        updateData.role = mappedUserRole;
       }
+      if (password) {
+        updateData.passwordHash = await bcrypt.hash(password, 12);
+        issuedPassword = password;
+      }
+      user = await prisma.user.update({
+        where: { email: normalizedEmail },
+        data: updateData,
+      });
     }
 
     const editorialRole = await prisma.editorialRole.create({
@@ -122,7 +145,17 @@ export async function POST(request: NextRequest) {
       include: { user: true },
     });
 
-    return NextResponse.json(editorialRole, { status: 201 });
+    if (issuedPassword) {
+      try {
+        const roleLabel = String(role).replace(/_/g, ' ').toLowerCase();
+        const template = getEditorialBoardCredentialsEmailTemplate(firstName, normalizedEmail, issuedPassword, roleLabel);
+        await sendEmail({ to: normalizedEmail, subject: template.subject, html: template.html });
+      } catch (emailError) {
+        logger.error('Failed to send editorial board credentials email', emailError);
+      }
+    }
+
+    return NextResponse.json({ ...editorialRole, credentialsEmailed: Boolean(issuedPassword), isNewUser }, { status: 201 });
   } catch (error) {
     logger.error('Error creating editorial board member', error);
     return NextResponse.json({ error: 'Failed to create editorial board member' }, { status: 500 });

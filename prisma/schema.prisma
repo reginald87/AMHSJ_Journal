@@ -312,7 +312,7 @@ model Manuscript {
   correspondingAuthorId String
   currentVersion        Int                 @default(1)
   doi                   String?             @unique
-  fileHash              String?
+  fileHash              String?             @unique
   submittedVersion      String?
   acceptedVersion       String?
   publishedVersion      String?

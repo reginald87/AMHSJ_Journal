@@ -458,6 +458,48 @@ export function getEditorAssignmentNoticeEmailTemplate(
   };
 }
 
+export function getEditorialBoardCredentialsEmailTemplate(
+  firstName: string,
+  email: string,
+  temporaryPassword: string,
+  roleLabel: string
+): { subject: string; html: string } {
+  const loginUrl = `${process.env.NEXTAUTH_URL}/login`;
+  return {
+    subject: 'Your AMHSJ Editorial Board Account',
+    html: `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #1e293b; max-width: 600px; margin: 0 auto; padding: 20px;">
+  <div style="background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%); padding: 40px 30px; text-align: center; border-radius: 12px 12px 0 0;">
+    <h1 style="color: #fbbf24; margin: 0; font-size: 28px; font-weight: 700;">Advances in Medicine and Health Sciences Journal</h1>
+    <p style="color: #94a3b8; margin: 8px 0 0; font-size: 14px;">AMHSJ</p>
+  </div>
+  <div style="background: #ffffff; padding: 40px 30px; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 12px 12px;">
+    <h2 style="color: #0f172a; margin: 0 0 16px; font-size: 24px;">Your Editorial Account Is Ready</h2>
+    <p style="color: #475569; margin: 0 0 16px; font-size: 16px;">Dear ${escapeHtml(firstName)},</p>
+    <p style="color: #475569; margin: 0 0 16px; font-size: 16px;">An editorial account (<strong>${escapeHtml(roleLabel)}</strong>) has been created for you on <strong>Advances in Medicine and Health Sciences Journal</strong>.</p>
+    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin: 24px 0;">
+      <p style="margin: 0 0 8px; color: #475569;">Email: <strong style="color: #0f172a;">${escapeHtml(email)}</strong></p>
+      <p style="margin: 0; color: #475569;">Temporary password: <strong style="color: #0f172a;">${escapeHtml(temporaryPassword)}</strong></p>
+    </div>
+    <p style="color: #475569; margin: 0 0 24px; font-size: 14px;">For security, please sign in and change your password after your first login.</p>
+    <div style="text-align: center; margin: 32px 0;">
+      <a href="${loginUrl}" style="background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%); color: #fbbf24; padding: 16px 32px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 16px; display: inline-block; border: 2px solid #fbbf24;">Sign In</a>
+    </div>
+    <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 32px 0;">
+    <p style="color: #94a3b8; font-size: 12px; margin: 0; text-align: center;">Advances in Medicine and Health Sciences Journal</p>
+  </div>
+</body>
+</html>
+    `,
+  };
+}
+
 export function getPublicationEmailTemplate(
   manuscriptId: string,
   title: string,

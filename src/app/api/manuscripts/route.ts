@@ -199,8 +199,11 @@ export async function POST(request: NextRequest) {
       message: 'Manuscript submitted successfully' 
     }, { status: 201 });
 
-  } catch (error) {
-    logger.error('Submission error', error);
+  } catch (error: any) {
+    if (error?.code === 'P2002') {
+      return NextResponse.json({ error: 'A manuscript with this file or title has already been submitted.' }, { status: 409 });
+    }
+    logger.error('Error creating manuscript', error);
     return NextResponse.json({ error: 'Failed to submit manuscript' }, { status: 500 });
   }
 }

@@ -19,7 +19,13 @@ export async function GET(request: NextRequest) {
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '20');
 
-    const where = { correspondingAuthorId: session.user.id };
+    const where = {
+      OR: [
+        { correspondingAuthorId: session.user.id },
+        { authors: { some: { userId: session.user.id } } },
+        { authors: { some: { email: session.user.email || undefined } } },
+      ],
+    };
 
     const [manuscripts, total] = await Promise.all([
       prisma.manuscript.findMany({

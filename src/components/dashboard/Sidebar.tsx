@@ -22,6 +22,7 @@ import {
   Bell,
   BarChart3,
   Mail,
+  Newspaper,
 } from 'lucide-react';
 import { ExtendedSession } from '@/lib/auth';
 
@@ -73,6 +74,7 @@ export function Sidebar({ isOpen, onClose, collapsed, onToggleCollapse }: Sideba
       label: 'Workflow',
       items: [
         { href: '/admin/manuscripts', label: 'Manuscripts', icon: <FileText className="w-5 h-5" /> },
+        { href: '/admin/articles', label: 'Published Articles', icon: <Newspaper className="w-5 h-5" /> },
         { href: '/admin/volumes', label: 'Volumes', icon: <BookOpen className="w-5 h-5" /> },
       ],
     },

@@ -80,14 +80,19 @@ export default function AdminEditorialBoardPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        toast.success(editing ? 'Editor updated' : 'Editor added');
+        if (data.credentialsEmailed) {
+          toast.success(editing ? 'Editor updated and login credentials emailed' : 'Editor added and login credentials emailed');
+        } else {
+          toast.success(editing ? 'Editor updated' : 'Editor added');
+        }
         setDialogOpen(false);
         setEditing(null);
         setForm({ firstName: '', lastName: '', middleName: '', email: '', affiliation: '', department: '', orcid: '', bio: '', role: 'EDITOR', isActive: true, password: '' });
         fetchEditors();
       } else {
-        toast.error('Failed to save');
+        toast.error(data.error || 'Failed to save');
       }
     } catch { toast.error('Failed to save'); }
   };
@@ -245,8 +250,9 @@ export default function AdminEditorialBoardPage() {
                   <SelectItem value="REVIEWER">Reviewer</SelectItem>
                 </SelectContent>
               </Select>
-              <Input label="Password" type="password" value={form.password} onChange={(e) => setForm({...form, password: e.target.value})} placeholder={editing ? 'Leave blank to keep current' : 'Required for new editors'} required={!editing} />
+              <Input label="Password" type="password" value={form.password} onChange={(e) => setForm({...form, password: e.target.value})} placeholder={editing ? 'Leave blank to keep current' : 'Set a login password'} required={!editing} />
             </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">When a password is set, the member will be emailed their login credentials.</p>
             <div className="flex items-center gap-3">
               <input type="checkbox" id="editorActive" checked={form.isActive} onChange={(e) => setForm({...form, isActive: e.target.checked})} className="w-4 h-4 rounded border-slate-300 text-gold-600 focus:ring-gold-500" />
               <label htmlFor="editorActive" className="text-sm font-medium text-navy-900 dark:text-white">Active</label>

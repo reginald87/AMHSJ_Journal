@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import bcrypt from 'bcryptjs';
+import { sendEmail, getEditorialBoardCredentialsEmailTemplate } from '@/lib/email';
 import { createLogger } from '@/lib/logger';
 
 const logger = createLogger('EditorialBoardMember');
@@ -29,6 +31,7 @@ export async function PUT(
       bio,
       role,
       isActive,
+      password,
     } = body;
 
     const existing = await prisma.editorialRole.findUnique({
@@ -39,18 +42,28 @@ export async function PUT(
       return NextResponse.json({ error: 'Editorial role not found' }, { status: 404 });
     }
 
+    const normalizedEmail = String(email || existing.user.email).toLowerCase().trim();
+    const userData: Record<string, unknown> = {
+      firstName,
+      lastName,
+      middleName: middleName || null,
+      email: normalizedEmail,
+      affiliation,
+      department: department || null,
+      orcid: orcid || null,
+      bio: bio || null,
+    };
+    let issuedPassword: string | null = null;
+    if (password) {
+      userData.passwordHash = await bcrypt.hash(password, 12);
+      userData.status = 'ACTIVE';
+      userData.emailVerified = existing.user.emailVerified ?? new Date();
+      issuedPassword = password;
+    }
+
     await prisma.user.update({
       where: { id: existing.userId },
-      data: {
-        firstName,
-        lastName,
-        middleName: middleName || null,
-        email,
-        affiliation,
-        department: department || null,
-        orcid: orcid || null,
-        bio: bio || null,
-      },
+      data: userData,
     });
 
     const editorialRole = await prisma.editorialRole.update({
@@ -62,7 +75,21 @@ export async function PUT(
       include: { user: true },
     });
 
-    return NextResponse.json(editorialRole);
+    if (issuedPassword) {
+      try {
+        const template = getEditorialBoardCredentialsEmailTemplate(
+          String(firstName || existing.user.firstName),
+          normalizedEmail,
+          issuedPassword,
+          String(role || existing.role).replace(/_/g, ' ').toLowerCase()
+        );
+        await sendEmail({ to: normalizedEmail, subject: template.subject, html: template.html });
+      } catch (emailError) {
+        logger.error('Failed to send editorial board credentials email', emailError);
+      }
+    }
+
+    return NextResponse.json({ ...editorialRole, credentialsEmailed: Boolean(issuedPassword) });
   } catch (error) {
     logger.error('Error updating editorial board member', error);
     return NextResponse.json({ error: 'Failed to update editorial board member' }, { status: 500 });
