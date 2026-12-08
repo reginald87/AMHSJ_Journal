@@ -83,6 +83,7 @@ export function Sidebar({ isOpen, onClose, collapsed, onToggleCollapse }: Sideba
       items: [
         { href: '/admin/users', label: 'Users', icon: <Users className="w-5 h-5" /> },
         { href: '/admin/messages', label: 'Messages', icon: <Mail className="w-5 h-5" /> },
+        { href: '/admin/audit-logs', label: 'Audit Logs', icon: <Shield className="w-5 h-5" /> },
         { href: '/admin/analytics', label: 'Analytics', icon: <BarChart3 className="w-5 h-5" /> },
         { href: '/admin/settings', label: 'Settings', icon: <Settings className="w-5 h-5" /> },
         { href: '/dashboard/notifications', label: 'Notifications', icon: <Bell className="w-5 h-5" /> },
@@ -251,3 +252,4 @@ export function Sidebar({ isOpen, onClose, collapsed, onToggleCollapse }: Sideba
     </>
   );
 }
+
