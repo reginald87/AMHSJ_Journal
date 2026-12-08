@@ -5,42 +5,61 @@ import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 import { sendEmail, getEditorialBoardCredentialsEmailTemplate } from '@/lib/email';
 import { createLogger } from '@/lib/logger';
+import { logAudit, getRequestMeta } from '@/lib/audit';
 
 const logger = createLogger('EditorialBoard');
 
 const VIEWER_ROLES = ['ADMIN', 'EDITOR_ASSISTANT'];
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     if (!session || !VIEWER_ROLES.includes(session.user.role)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const editorialBoard = await prisma.editorialRole.findMany({
-      where: { isActive: true },
-      include: {
-        user: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            middleName: true,
-            email: true,
-            affiliation: true,
-            department: true,
-            orcid: true,
-            bio: true,
+    const { searchParams } = new URL(request.url);
+    const page = parseInt(searchParams.get('page') || '1');
+    const limit = parseInt(searchParams.get('limit') || '20');
+    const search = searchParams.get('search') || '';
+    const where: any = { isActive: true };
+    if (search) {
+      where.OR = [
+        { user: { firstName: { contains: search } } },
+        { user: { lastName: { contains: search } } },
+        { user: { email: { contains: search } } },
+      ];
+    }
+
+    const [editorialBoard, total] = await Promise.all([
+      prisma.editorialRole.findMany({
+        where,
+        include: {
+          user: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              middleName: true,
+              email: true,
+              affiliation: true,
+              department: true,
+              orcid: true,
+              bio: true,
+            },
           },
         },
-      },
-      orderBy: [
-        { role: 'asc' },
-        { user: { lastName: 'asc' } },
-      ],
-    });
+        orderBy: [
+          { role: 'asc' },
+          { user: { lastName: 'asc' } },
+        ],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.editorialRole.count({ where }),
+    ]);
 
-    return NextResponse.json(editorialBoard);
+    return NextResponse.json({ editors: editorialBoard, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
   } catch (error) {
     logger.error('Error fetching editorial board', error);
     return NextResponse.json({ error: 'Failed to fetch editorial board' }, { status: 500 });
@@ -155,9 +174,12 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const meta = getRequestMeta(request);
+    await logAudit({ userId: session.user.id, action: 'EDITORIAL_BOARD_CREATE', entityType: 'EditorialRole', entityId: editorialRole.id, details: { email: normalizedEmail, role, isNewUser }, ...meta });
     return NextResponse.json({ ...editorialRole, credentialsEmailed: Boolean(issuedPassword), isNewUser }, { status: 201 });
   } catch (error) {
     logger.error('Error creating editorial board member', error);
     return NextResponse.json({ error: 'Failed to create editorial board member' }, { status: 500 });
   }
 }
+

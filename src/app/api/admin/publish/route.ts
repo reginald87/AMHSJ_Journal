@@ -7,6 +7,7 @@ import { writeFile, mkdir } from 'fs/promises';
 import { existsSync } from 'fs';
 import { notifyManuscriptStatusChange } from '@/lib/manuscript-notify';
 import { createLogger } from '@/lib/logger';
+import { logAudit, getRequestMeta } from '@/lib/audit';
 
 const logger = createLogger('AdminPublish');
 
@@ -158,3 +159,4 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Failed to publish manuscript' }, { status: 500 });
   }
 }
+

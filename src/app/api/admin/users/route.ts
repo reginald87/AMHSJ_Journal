@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { Prisma, Role } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { createLogger } from '@/lib/logger';
+import { logAudit, getRequestMeta } from '@/lib/audit';
 
 const logger = createLogger('AdminUsers');
 
@@ -17,6 +18,7 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const role = searchParams.get('role');
+    const status = searchParams.get('status');
     const search = searchParams.get('search');
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '20');
@@ -24,6 +26,9 @@ export async function GET(request: NextRequest) {
     const where: Prisma.UserWhereInput = {};
     if (role && role !== 'all') {
       where.role = role as Role;
+    }
+    if (status && status !== 'all') {
+      where.status = status as any;
     }
     if (search) {
       where.OR = [
@@ -120,6 +125,8 @@ export async function POST(request: NextRequest) {
       select: { id: true, email: true, firstName: true, lastName: true, role: true, status: true },
     });
 
+    const meta = getRequestMeta(request);
+    await logAudit({ userId: session.user.id, action: 'USER_CREATE', entityType: 'User', entityId: user.id, details: { email: user.email, role: user.role }, ...meta });
     return NextResponse.json(user, { status: 201 });
   } catch (error) {
     logger.error('Error creating user', error);

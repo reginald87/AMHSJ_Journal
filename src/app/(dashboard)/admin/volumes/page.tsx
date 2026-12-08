@@ -38,25 +38,32 @@ export default function AdminVolumesPage() {
     number: 1, year: new Date().getFullYear(), title: '',
     description: '', coverImage: '', isPublished: false,
   });
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const limit = 20;
 
-  const fetchVolumes = async () => {
+  const fetchVolumes = async (p = page) => {
     try {
-      const res = await fetch('/api/admin/volumes');
+      const res = await fetch(`/api/admin/volumes?page=${p}&limit=${limit}`);
       if (!res.ok) {
         toast.error('Failed to fetch volumes');
         return;
       }
       const data = await res.json();
-      setVolumes(Array.isArray(data) ? data : []);
+      const list = Array.isArray(data) ? data : (data.volumes || []);
+      setVolumes(list);
+      setTotal(data.pagination?.total ?? list.length);
+      setTotalPages(data.pagination?.totalPages ?? 1);
     } catch {
       toast.error('Failed to fetch volumes');
     }
   };
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchVolumes();
-  }, []);
+    fetchVolumes(page);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,7 +79,7 @@ export default function AdminVolumesPage() {
         toast.success(editing ? 'Volume updated' : 'Volume created');
         setDialogOpen(false);
         setEditing(null);
-        fetchVolumes();
+        fetchVolumes(page);
       } else { toast.error('Failed to save'); }
     } catch { toast.error('Failed to save'); }
   };
@@ -81,7 +88,7 @@ export default function AdminVolumesPage() {
     if (!confirm('Delete this volume?')) return;
     try {
       const res = await fetch(`/api/admin/volumes/${id}`, { method: 'DELETE' });
-      if (res.ok) { toast.success('Deleted'); fetchVolumes(); }
+      if (res.ok) { toast.success('Deleted'); fetchVolumes(page); }
     } catch { toast.error('Failed to delete'); }
   };
 
@@ -134,7 +141,7 @@ export default function AdminVolumesPage() {
                   <TableRow key={vol.id}>
                     <TableCell className="font-bold text-navy-900 dark:text-white">Vol. {vol.number}</TableCell>
                     <TableCell className="text-slate-600 dark:text-slate-400">{vol.year}</TableCell>
-                    <TableCell className="font-medium text-navy-900 dark:text-white">{vol.title || '—'}</TableCell>
+                    <TableCell className="font-medium text-navy-900 dark:text-white">{vol.title || '-'}</TableCell>
                     <TableCell className="text-slate-600 dark:text-slate-400">{vol._count?.articles ?? 0}</TableCell>
                     <TableCell><Badge variant={vol.isPublished ? 'success' : 'warning'}>{vol.isPublished ? 'Published' : 'Draft'}</Badge></TableCell>
                     <TableCell>
@@ -155,17 +162,29 @@ export default function AdminVolumesPage() {
         </CardContent>
       </Card>
 
+      <div className="flex items-center justify-between gap-4">
+        <p className="text-sm text-slate-500 dark:text-slate-400">Page {page} of {totalPages} ({total} total)</p>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>Previous</Button>
+          <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>Next</Button>
+        </div>
+      </div>
+
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>{editing ? 'Edit Volume' : 'New Volume'}</DialogTitle></DialogHeader>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editing ? 'Edit Volume' : 'Add New Volume'}</DialogTitle>
+          </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4 p-4">
             <div className="grid grid-cols-2 gap-4">
-              <Input label="Volume Number" type="number" value={form.number} onChange={(e) => setForm({...form, number: parseInt(e.target.value) || 1})} required />
-              <Input label="Year" type="number" value={form.year} onChange={(e) => setForm({...form, year: parseInt(e.target.value) || new Date().getFullYear()})} required />
+              <Input label="Volume Number" type="number" value={form.number} onChange={(e) => setForm({...form, number: parseInt(e.target.value) || 0})} required />
+              <Input label="Year" type="number" value={form.year} onChange={(e) => setForm({...form, year: parseInt(e.target.value) || 0})} required />
+              <Input label="Title" value={form.title} onChange={(e) => setForm({...form, title: e.target.value})} placeholder="Optional title" />
+              <Input label="Cover Image URL" value={form.coverImage} onChange={(e) => setForm({...form, coverImage: e.target.value})} placeholder="https://..." />
+              <div className="col-span-2">
+                <Textarea label="Description" value={form.description} onChange={(e) => setForm({...form, description: e.target.value})} rows={3} />
+              </div>
             </div>
-            <Input label="Title (Optional)" value={form.title} onChange={(e) => setForm({...form, title: e.target.value})} />
-            <Textarea label="Description" value={form.description} onChange={(e) => setForm({...form, description: e.target.value})} rows={3} />
-            <Input label="Cover Image URL" value={form.coverImage} onChange={(e) => setForm({...form, coverImage: e.target.value})} placeholder="https://..." />
             <div className="flex items-center gap-3">
               <input type="checkbox" id="volPublished" checked={form.isPublished} onChange={(e) => setForm({...form, isPublished: e.target.checked})} className="w-4 h-4 rounded border-slate-300 text-gold-600 focus:ring-gold-500" />
               <label htmlFor="volPublished" className="text-sm font-medium text-navy-900 dark:text-white">Published</label>

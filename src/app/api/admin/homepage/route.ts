@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { createLogger } from '@/lib/logger';
+import { logAudit, getRequestMeta } from '@/lib/audit';
 
 const logger = createLogger('AdminHomepage');
 

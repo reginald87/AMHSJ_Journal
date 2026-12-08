@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { createLogger } from '@/lib/logger';
+import { logAudit, getRequestMeta } from '@/lib/audit';
 
 const logger = createLogger('AdminContactMessage');
 
@@ -65,6 +66,8 @@ export async function PATCH(
       },
     });
 
+    const meta = getRequestMeta(request);
+    await logAudit({ userId: session.user.id, action: 'CONTACT_MESSAGE_UPDATE', entityType: 'ContactMessage', entityId: id, details: { isRead: updated.isRead }, ...meta });
     return NextResponse.json(updated);
   } catch (error) {
     logger.error('Error updating contact message', error);
@@ -84,10 +87,14 @@ export async function DELETE(
 
     const { id } = await params;
     await prisma.contactMessage.delete({ where: { id } });
-
+    const meta = getRequestMeta(_request);
+    await logAudit({ userId: session.user.id, action: 'CONTACT_MESSAGE_DELETE', entityType: 'ContactMessage', entityId: id, ...meta });
     return NextResponse.json({ success: true });
   } catch (error) {
     logger.error('Error deleting contact message', error);
     return NextResponse.json({ error: 'Failed to delete message' }, { status: 500 });
   }
 }
+
+
+

@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 import { sendEmail, getEditorialBoardCredentialsEmailTemplate } from '@/lib/email';
 import { createLogger } from '@/lib/logger';
+import { logAudit, getRequestMeta } from '@/lib/audit';
 
 const logger = createLogger('EditorialBoardMember');
 
@@ -89,6 +90,8 @@ export async function PUT(
       }
     }
 
+    const meta = getRequestMeta(request);
+    await logAudit({ userId: session.user.id, action: 'EDITORIAL_BOARD_UPDATE', entityType: 'EditorialRole', entityId: id, details: { email: normalizedEmail, role, isActive, passwordReset: Boolean(issuedPassword) }, ...meta });
     return NextResponse.json({ ...editorialRole, credentialsEmailed: Boolean(issuedPassword) });
   } catch (error) {
     logger.error('Error updating editorial board member', error);
@@ -108,10 +111,12 @@ export async function DELETE(
 
     const { id } = await params;
     await prisma.editorialRole.delete({ where: { id } });
-
+    const meta = getRequestMeta(request);
+    await logAudit({ userId: session.user.id, action: 'EDITORIAL_BOARD_DELETE', entityType: 'EditorialRole', entityId: id, ...meta });
     return NextResponse.json({ message: 'Editorial board member removed successfully' });
   } catch (error) {
     logger.error('Error deleting editorial board member', error);
     return NextResponse.json({ error: 'Failed to remove editorial board member' }, { status: 500 });
   }
 }
+

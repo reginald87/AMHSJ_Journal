@@ -9,7 +9,8 @@ import { Input } from '@/components/ui/Input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { formatDate } from '@/lib/utils';
-import { ExternalLink, FileText, Search } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/Dialog';
+import { ExternalLink, FileText, Pencil, Search } from 'lucide-react';
 
 interface Article {
   id: string;
@@ -39,27 +40,72 @@ export default function AdminArticlesPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [volumeFilter, setVolumeFilter] = useState('all');
+  const [editing, setEditing] = useState<Article | null>(null);
+  const [editDate, setEditDate] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const limit = 20;
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const [aRes, vRes] = await Promise.all([
-          fetch('/api/admin/articles'),
-          fetch('/api/admin/volumes'),
-        ]);
-        if (aRes.ok) {
-          const data = await aRes.json();
-          setArticles(data.articles || []);
-        }
-        if (vRes.ok) {
-          const v = await vRes.json();
-          setVolumes(Array.isArray(v) ? v : (v.volumes || []));
-        }
-      } finally {
-        setLoading(false);
+  const fetchVolumes = async () => {
+    const vRes = await fetch('/api/admin/volumes');
+    if (vRes.ok) {
+      const v = await vRes.json();
+      setVolumes(Array.isArray(v) ? v : (v.volumes || []));
+    }
+  };
+
+  const fetchArticles = async (p = page, s = search, v = volumeFilter) => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({ page: String(p), limit: String(limit) });
+      if (s.trim()) params.set('search', s.trim());
+      if (v && v !== 'all') params.set('volumeId', v);
+      const aRes = await fetch(`/api/admin/articles?${params.toString()}`);
+      if (aRes.ok) {
+        const data = await aRes.json();
+        setArticles(data.articles || []);
+        setTotal(data.pagination?.total ?? 0);
+        setTotalPages(data.pagination?.totalPages ?? 1);
       }
-    })();
-  }, []);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { fetchVolumes(); }, []);
+  useEffect(() => {
+    const t = setTimeout(() => { fetchArticles(page, search, volumeFilter); }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, search, volumeFilter]);
+
+  const openEdit = (a: Article) => {
+    setEditing(a);
+    const d = a.publishedAt ? new Date(a.publishedAt) : null;
+    setEditDate(d ? d.toISOString().slice(0, 10) : '');
+  };
+
+  const saveDate = async () => {
+    if (!editing) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/admin/articles/${editing.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ publishedAt: editDate || null }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to update');
+      setEditing(null);
+      await fetchArticles(page, search, volumeFilter);
+    } catch (e: any) {
+      alert(e.message || 'Failed to update');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const filtered = articles.filter((a) => {
     if (volumeFilter !== 'all' && a.volume?.id !== volumeFilter) return false;
@@ -79,7 +125,7 @@ export default function AdminArticlesPage() {
           <p className="text-slate-600 dark:text-slate-400 mt-1">All articles published on the journal site</p>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <Select value={volumeFilter} onValueChange={setVolumeFilter}>
+          <Select value={volumeFilter} onValueChange={(v) => { setVolumeFilter(v); setPage(1); }}>
             <SelectTrigger className="w-[200px]"><SelectValue placeholder="All Volumes" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Volumes</SelectItem>
@@ -90,10 +136,12 @@ export default function AdminArticlesPage() {
           </Select>
           <div className="relative w-[260px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <Input placeholder="Search title / DOI..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+            <Input placeholder="Search title / DOI..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="pl-9" />
           </div>
         </div>
       </div>
+
+      <div className="text-sm text-slate-500 dark:text-slate-400">Showing {filtered.length === 0 ? 0 : (page - 1) * limit + 1}-{(page - 1) * limit + filtered.length} of {total}</div>
 
       <Card>
         <CardContent className="p-0">
@@ -134,6 +182,9 @@ export default function AdminArticlesPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">
+                        <Button variant="ghost" size="icon" title="Edit publication date" onClick={() => openEdit(a)}>
+                          <Pencil className="w-4 h-4" />
+                        </Button>
                         <Link href={`/article/${a.slug}`} target="_blank" title="View public page">
                           <Button variant="ghost" size="icon"><ExternalLink className="w-4 h-4" /></Button>
                         </Link>
@@ -151,6 +202,36 @@ export default function AdminArticlesPage() {
           </Table>
         </CardContent>
       </Card>
+
+      <Dialog open={!!editing} onOpenChange={(o) => { if (!o) setEditing(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Publication Date</DialogTitle>
+          </DialogHeader>
+          {editing && (
+            <div className="space-y-4 p-4">
+              <p className="text-sm text-slate-600 dark:text-slate-400 line-clamp-2">{editing.title}</p>
+              <div>
+                <label className="font-medium text-slate-500 dark:text-slate-400 text-sm block mb-1">Publication Date</label>
+                <Input type="date" value={editDate} onChange={(e) => setEditDate(e.target.value)} />
+                <p className="text-xs text-slate-400 mt-1">Set the correct date this article was published.</p>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
+            <Button onClick={saveDate} loading={saving}>Save Date</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
+
+
+
+
+
+
+
+

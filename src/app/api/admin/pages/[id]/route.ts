@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { slugify } from '@/lib/utils';
 import { createLogger } from '@/lib/logger';
+import { logAudit, getRequestMeta } from '@/lib/audit';
 
 const logger = createLogger('AdminPage');
 
@@ -25,6 +26,8 @@ export async function GET(
       return NextResponse.json({ error: 'Page not found' }, { status: 404 });
     }
 
+    const meta = getRequestMeta(request);
+    await logAudit({ userId: session.user.id, action: 'PAGE_UPDATE', entityType: 'Page', entityId: id, details: { slug: page.slug, title: page.title }, ...meta });
     return NextResponse.json(page);
   } catch (error) {
     logger.error('Error fetching page', error);
@@ -106,6 +109,8 @@ export async function PUT(
       });
     }
 
+    const meta = getRequestMeta(request);
+    await logAudit({ userId: session.user.id, action: 'PAGE_UPDATE', entityType: 'Page', entityId: id, details: { slug: page.slug, title: page.title }, ...meta });
     return NextResponse.json(page);
   } catch (error) {
     logger.error('Error updating/creating page', error);
@@ -139,3 +144,4 @@ export async function DELETE(
     return NextResponse.json({ error: 'Failed to delete page' }, { status: 500 });
   }
 }
+

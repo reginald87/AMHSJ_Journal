@@ -67,6 +67,11 @@ export default function AdminManuscriptsPage() {
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [refresh, setRefresh] = useState(0);
+  const limit = 20;
 
   const [detailOpen, setDetailOpen] = useState(false);
   const [selected, setSelected] = useState<Manuscript | null>(null);
@@ -98,10 +103,16 @@ export default function AdminManuscriptsPage() {
   const [deletingMs, setDeletingMs] = useState<Manuscript | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const fetchManuscripts = async () => {
+  const fetchManuscripts = async (p = page, s = search, f = filter) => {
+    setLoading(true);
     try {
-      const data = await fetch('/api/admin/manuscripts').then(r => r.json()).catch(() => ({ manuscripts: [] }));
+      const params = new URLSearchParams({ page: String(p), limit: String(limit) });
+      if (s.trim()) params.set('search', s.trim());
+      if (f && f !== 'all') params.set('status', f);
+      const data = await fetch(`/api/admin/manuscripts?${params.toString()}`).then(r => r.json()).catch(() => ({ manuscripts: [] }));
       setManuscripts(data.manuscripts || (Array.isArray(data) ? data : []));
+      setTotal(data.pagination?.total ?? 0);
+      setTotalPages(data.pagination?.totalPages ?? 1);
     } catch { console.error('Failed to fetch manuscripts'); }
     finally { setLoading(false); }
   };
@@ -125,8 +136,12 @@ export default function AdminManuscriptsPage() {
   };
 
   useEffect(() => {
-    fetchManuscripts();
-  }, []);
+    const t = setTimeout(() => {
+      fetchManuscripts(page, search, filter);
+    }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, filter, search]);
 
   const openDetail = (ms: Manuscript) => {
     setSelected(ms);
@@ -172,9 +187,10 @@ export default function AdminManuscriptsPage() {
       if (res.ok) {
         toast.success('Manuscript updated');
         setDetailOpen(false);
-        fetchManuscripts();
+        fetchManuscripts(page, search, filter);
       } else {
-        toast.error('Failed to update manuscript');
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.error || 'Failed to update manuscript');
       }
     } catch {
       toast.error('Failed to update manuscript');
@@ -277,14 +293,7 @@ export default function AdminManuscriptsPage() {
     }
   };
 
-  const filtered = manuscripts.filter(m => {
-    if (filter !== 'all' && m.status !== filter) return false;
-    if (search) {
-      const q = search.toLowerCase();
-      if (!m.title?.toLowerCase().includes(q) && !m.id?.toLowerCase().includes(q)) return false;
-    }
-    return true;
-  });
+  const filtered = manuscripts;
 
   return (
     <div className="space-y-6">
@@ -297,7 +306,7 @@ export default function AdminManuscriptsPage() {
           <Button variant="gold" size="sm" onClick={() => setNewManuscriptOpen(true)}>
             <Plus className="w-4 h-4 mr-1" /> New Manuscript
           </Button>
-          <Select value={filter} onValueChange={setFilter}>
+          <Select value={filter} onValueChange={(v) => { setFilter(v); setPage(1); }}>
             <SelectTrigger className="w-[180px]"><SelectValue placeholder="All Status" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Status</SelectItem>
@@ -309,8 +318,12 @@ export default function AdminManuscriptsPage() {
               <SelectItem value="PUBLISHED">Published</SelectItem>
             </SelectContent>
           </Select>
-          <Input placeholder="Search manuscripts..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-[250px]" />
+          <Input placeholder="Search manuscripts..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="w-[250px]" />
         </div>
+      </div>
+
+      <div className="text-sm text-slate-500 dark:text-slate-400">
+        Showing {filtered.length === 0 ? 0 : (page - 1) * limit + 1}-{(page - 1) * limit + filtered.length} of {total}
       </div>
 
       <Card>
@@ -376,6 +389,14 @@ export default function AdminManuscriptsPage() {
           </Table>
         </CardContent>
       </Card>
+
+      <div className="flex items-center justify-between gap-4">
+        <p className="text-sm text-slate-500 dark:text-slate-400">Page {page} of {totalPages}</p>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage((p) => Math.max(1, p - 1))}>Previous</Button>
+          <Button variant="outline" size="sm" disabled={page >= totalPages || loading} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>Next</Button>
+        </div>
+      </div>
 
       {/* Detail Dialog */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
@@ -686,3 +707,5 @@ export default function AdminManuscriptsPage() {
     </div>
   );
 }
+
+

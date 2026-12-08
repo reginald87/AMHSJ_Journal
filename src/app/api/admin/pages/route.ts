@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { slugify } from '@/lib/utils';
 import { createLogger } from '@/lib/logger';
+import { logAudit, getRequestMeta } from '@/lib/audit';
 
 const logger = createLogger('AdminPages');
 
@@ -57,6 +58,8 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    const meta = getRequestMeta(request);
+    await logAudit({ userId: session.user.id, action: 'PAGE_CREATE', entityType: 'Page', entityId: page.id, details: { slug: page.slug, title: page.title }, ...meta });
     return NextResponse.json(page, { status: 201 });
   } catch (error) {
     logger.error('Error creating page', error);

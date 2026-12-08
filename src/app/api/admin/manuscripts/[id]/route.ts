@@ -12,6 +12,7 @@ import {
 } from '@/lib/manuscript-notify';
 import { createNotification } from '@/lib/notify';
 import { createLogger } from '@/lib/logger';
+import { logAudit, getRequestMeta } from '@/lib/audit';
 
 const logger = createLogger('AdminManuscript');
 
@@ -258,3 +259,8 @@ export async function DELETE(
     return NextResponse.json({ error: 'Failed to delete manuscript' }, { status: 500 });
   }
 }
+
+
+
+
+

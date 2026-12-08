@@ -50,25 +50,36 @@ export default function AdminEditorialBoardPage() {
     affiliation: '', department: '', orcid: '', bio: '',
     role: 'EDITOR', isActive: true, password: '',
   });
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [search, setSearch] = useState('');
+  const limit = 20;
 
-  const fetchEditors = async () => {
+  const fetchEditors = async (p = page, s = search) => {
     try {
-      const res = await fetch('/api/admin/editorial-board');
+      const params = new URLSearchParams({ page: String(p), limit: String(limit) });
+      if (s.trim()) params.set('search', s.trim());
+      const res = await fetch(`/api/admin/editorial-board?${params.toString()}`);
       if (!res.ok) {
         toast.error('Failed to fetch editors');
         return;
       }
       const data = await res.json();
-      setEditors(Array.isArray(data) ? data : (data.editors || []));
+      const list = Array.isArray(data) ? data : (data.editors || []);
+      setEditors(list);
+      setTotal(data.pagination?.total ?? list.length);
+      setTotalPages(data.pagination?.totalPages ?? 1);
     } catch {
       toast.error('Failed to fetch editors');
     }
   };
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchEditors();
-  }, []);
+    const t = setTimeout(() => { fetchEditors(page, search); }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, search]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -90,7 +101,7 @@ export default function AdminEditorialBoardPage() {
         setDialogOpen(false);
         setEditing(null);
         setForm({ firstName: '', lastName: '', middleName: '', email: '', affiliation: '', department: '', orcid: '', bio: '', role: 'EDITOR', isActive: true, password: '' });
-        fetchEditors();
+        fetchEditors(page, search);
       } else {
         toast.error(data.error || 'Failed to save');
       }
@@ -101,7 +112,7 @@ export default function AdminEditorialBoardPage() {
     if (!confirm('Remove this editor?')) return;
     try {
       const res = await fetch(`/api/admin/editorial-board/${id}`, { method: 'DELETE' });
-      if (res.ok) { toast.success('Removed'); fetchEditors(); }
+      if (res.ok) { toast.success('Removed'); fetchEditors(page, search); }
     } catch { toast.error('Failed to remove'); }
   };
 
@@ -129,8 +140,13 @@ export default function AdminEditorialBoardPage() {
           <h1 className="text-2xl sm:text-3xl font-bold text-navy-900 dark:text-white">Editorial Board</h1>
           <p className="text-slate-600 dark:text-slate-400 mt-1">Manage editorial board members and roles</p>
         </div>
-        <Button onClick={openNew}><Plus className="w-4 h-4 mr-2" /> Add Editor</Button>
+        <div className="flex gap-2 flex-wrap">
+          <Input placeholder="Search editors..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="w-[240px]" />
+          <Button onClick={openNew}><Plus className="w-4 h-4 mr-2" /> Add Editor</Button>
+        </div>
       </div>
+
+      <div className="text-sm text-slate-500 dark:text-slate-400">Showing {editors.length === 0 ? 0 : (page - 1) * limit + 1}-{(page - 1) * limit + editors.length} of {total}</div>
 
       <Card>
         <CardContent className="p-0">
@@ -179,6 +195,14 @@ export default function AdminEditorialBoardPage() {
           </Table>
         </CardContent>
       </Card>
+
+      <div className="flex items-center justify-between gap-4">
+        <p className="text-sm text-slate-500 dark:text-slate-400">Page {page} of {totalPages}</p>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>Previous</Button>
+          <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>Next</Button>
+        </div>
+      </div>
 
       {editors.filter(e => e.role === 'INTERNATIONAL_EDITOR').length > 0 && (
         <Card>
@@ -267,3 +291,5 @@ export default function AdminEditorialBoardPage() {
     </div>
   );
 }
+
+

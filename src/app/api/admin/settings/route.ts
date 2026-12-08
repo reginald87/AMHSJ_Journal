@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { createLogger } from '@/lib/logger';
+import { logAudit, getRequestMeta } from '@/lib/audit';
 
 const logger = createLogger('AdminSettings');
 
@@ -112,9 +113,12 @@ export async function PUT(request: NextRequest) {
       },
     });
 
+    const meta = getRequestMeta(request);
+    await logAudit({ userId: session.user.id, action: 'SETTINGS_UPDATE', entityType: 'Journal', entityId: journal.id, ...meta });
     return NextResponse.json({ message: 'Settings saved successfully' });
   } catch (error) {
     logger.error('Error saving settings', error);
     return NextResponse.json({ error: 'Failed to save settings' }, { status: 500 });
   }
 }
+

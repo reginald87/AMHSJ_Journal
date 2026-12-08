@@ -12,6 +12,7 @@ import {
 } from '@/lib/manuscript-notify';
 import { createNotification } from '@/lib/notify';
 import { createLogger } from '@/lib/logger';
+import { logAudit, getRequestMeta } from '@/lib/audit';
 
 const logger = createLogger('EditorialManuscript');
 
@@ -119,6 +120,8 @@ export async function PUT(
       });
     }
 
+    const meta = getRequestMeta(request);
+    await logAudit({ userId: session.user.id, action: 'MANUSCRIPT_UPDATE', entityType: 'Manuscript', entityId: id, details: { status: updatedManuscript.status, assignedEditorId: updatedManuscript.assignedEditorId }, ...meta });
     return NextResponse.json(updatedManuscript);
   } catch (error) {
     logger.error('Error updating manuscript', error);
@@ -183,5 +186,6 @@ async function notifyEditorAssigned({
     logger.error('Failed to notify editor assignment', error);
   }
 }
+
 
 

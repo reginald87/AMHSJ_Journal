@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 import { createLogger } from '@/lib/logger';
+import { logAudit, getRequestMeta } from '@/lib/audit';
 
 const logger = createLogger('AdminUser');
 
@@ -57,6 +58,8 @@ export async function PUT(
       return updated;
     });
 
+    const meta = getRequestMeta(request);
+    await logAudit({ userId: session.user.id, action: 'USER_UPDATE', entityType: 'User', entityId: id, details: { ...data, passwordHash: password ? '[set]' : undefined }, ...meta });
     return NextResponse.json(user);
   } catch (error) {
     logger.error('Error updating user', error);
@@ -82,10 +85,12 @@ export async function DELETE(
     }
 
     await prisma.user.delete({ where: { id } });
-
+    const meta = getRequestMeta(request);
+    await logAudit({ userId: session.user.id, action: 'USER_DELETE', entityType: 'User', entityId: id, ...meta });
     return NextResponse.json({ success: true });
   } catch (error) {
     logger.error('Error deleting user', error);
     return NextResponse.json({ error: 'Failed to delete user' }, { status: 500 });
   }
 }
+

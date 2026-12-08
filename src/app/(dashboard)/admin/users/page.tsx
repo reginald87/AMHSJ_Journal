@@ -47,6 +47,10 @@ export default function AdminUsersPage() {
   const [filter, setFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const limit = 20;
 
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editUser, setEditUser] = useState<User | null>(null);
@@ -69,18 +73,26 @@ export default function AdminUsersPage() {
   });
   const [createSaving, setCreateSaving] = useState(false);
 
-  const fetchUsers = async () => {
+  const fetchUsers = async (p = page, s = search, role = filter, status = statusFilter) => {
+    setLoading(true);
     try {
-      const data = await fetch('/api/admin/users').then(r => r.json()).catch(() => ({ users: [] }));
+      const params = new URLSearchParams({ page: String(p), limit: String(limit) });
+      if (s.trim()) params.set('search', s.trim());
+      if (role && role !== 'all') params.set('role', role);
+      if (status && status !== 'all') params.set('status', status);
+      const data = await fetch(`/api/admin/users?${params.toString()}`).then(r => r.json()).catch(() => ({ users: [] }));
       setUsers(data.users || (Array.isArray(data) ? data : []));
+      setTotal(data.pagination?.total ?? 0);
+      setTotalPages(data.pagination?.totalPages ?? 1);
     } catch { console.error('Failed to fetch users'); }
     finally { setLoading(false); }
   };
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchUsers();
-  }, []);
+    const t = setTimeout(() => { fetchUsers(page, search, filter, statusFilter); }, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, filter, statusFilter, search]);
 
   const handleVerify = async (userId: string) => {
     try {
@@ -89,7 +101,7 @@ export default function AdminUsersPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'ACTIVE' }),
       });
-      if (res.ok) { toast.success('User verified and activated'); fetchUsers(); }
+      if (res.ok) { toast.success('User verified and activated'); fetchUsers(page, search, filter, statusFilter); }
       else { toast.error('Failed to verify user'); }
     } catch { toast.error('Failed to verify user'); }
   };
@@ -101,7 +113,7 @@ export default function AdminUsersPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ role: newRole }),
       });
-      if (res.ok) { toast.success('Role updated'); fetchUsers(); }
+      if (res.ok) { toast.success('Role updated'); fetchUsers(page, search, filter, statusFilter); }
       else { toast.error('Failed to update role'); }
     } catch { toast.error('Failed to update role'); }
   };
@@ -135,7 +147,7 @@ export default function AdminUsersPage() {
       if (res.ok) {
         toast.success('User updated');
         setEditDialogOpen(false);
-        fetchUsers();
+        fetchUsers(page, search, filter, statusFilter);
       } else {
         toast.error('Failed to update user');
       }
@@ -159,7 +171,7 @@ export default function AdminUsersPage() {
       if (res.ok) {
         toast.success('User deleted');
         setDeleteDialogOpen(false);
-        fetchUsers();
+        fetchUsers(page, search, filter, statusFilter);
       } else {
         toast.error('Failed to delete user');
       }
@@ -170,15 +182,7 @@ export default function AdminUsersPage() {
     }
   };
 
-  const filtered = users.filter(u => {
-    if (filter !== 'all' && u.role !== filter) return false;
-    if (statusFilter !== 'all' && u.status !== statusFilter) return false;
-    if (search) {
-      const q = search.toLowerCase();
-      if (!u.firstName?.toLowerCase().includes(q) && !u.lastName?.toLowerCase().includes(q) && !u.email?.toLowerCase().includes(q)) return false;
-    }
-    return true;
-  });
+  const filtered = users;
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -193,7 +197,8 @@ export default function AdminUsersPage() {
         toast.success('User created successfully');
         setCreateDialogOpen(false);
         setCreateForm({ firstName: '', lastName: '', email: '', password: '', role: 'AUTHOR', affiliation: '', department: '', orcid: '', phone: '', country: '' });
-        fetchUsers();
+        setPage(1);
+        fetchUsers(1, search, filter, statusFilter);
       } else {
         const err = await res.json().catch(() => ({}));
         toast.error(err.error || 'Failed to create user');
@@ -216,7 +221,7 @@ export default function AdminUsersPage() {
           <Button onClick={() => setCreateDialogOpen(true)}>
             <Plus className="w-4 h-4 mr-2" /> Create User
           </Button>
-          <Select value={filter} onValueChange={setFilter}>
+          <Select value={filter} onValueChange={(v) => { setFilter(v); setPage(1); }}>
             <SelectTrigger className="w-[180px]"><SelectValue placeholder="All Roles" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Roles</SelectItem>
@@ -227,7 +232,7 @@ export default function AdminUsersPage() {
               <SelectItem value="ADMIN">Admins</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1); }}>
             <SelectTrigger className="w-[160px]"><SelectValue placeholder="All Status" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Status</SelectItem>
@@ -237,9 +242,11 @@ export default function AdminUsersPage() {
               <SelectItem value="REJECTED">Rejected</SelectItem>
             </SelectContent>
           </Select>
-          <Input placeholder="Search users..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-[250px]" />
+          <Input placeholder="Search users..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="w-[250px]" />
         </div>
       </div>
+
+      <div className="text-sm text-slate-500 dark:text-slate-400">Showing {filtered.length === 0 ? 0 : (page - 1) * limit + 1}-{(page - 1) * limit + filtered.length} of {total}</div>
 
       <Card>
         <CardContent className="p-0">
@@ -321,6 +328,14 @@ export default function AdminUsersPage() {
           </Table>
         </CardContent>
       </Card>
+
+      <div className="flex items-center justify-between gap-4">
+        <p className="text-sm text-slate-500 dark:text-slate-400">Page {page} of {totalPages}</p>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" disabled={page <= 1 || loading} onClick={() => setPage((p) => Math.max(1, p - 1))}>Previous</Button>
+          <Button variant="outline" size="sm" disabled={page >= totalPages || loading} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>Next</Button>
+        </div>
+      </div>
 
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -445,3 +460,6 @@ export default function AdminUsersPage() {
     </div>
   );
 }
+
+
+

@@ -11,6 +11,7 @@ import { createHash } from 'crypto';
 import { findDuplicateManuscript } from '@/lib/manuscript-duplicate';
 import { notifyManuscriptStatusChange, type ManuscriptStatus } from '@/lib/manuscript-notify';
 import { createLogger } from '@/lib/logger';
+import { logAudit, getRequestMeta } from '@/lib/audit';
 
 const logger = createLogger('AdminManuscripts');
 
@@ -270,6 +271,8 @@ export async function POST(request: NextRequest) {
       status: ((status as ManuscriptStatus) || 'SUBMITTED') as ManuscriptStatus,
     });
 
+    const meta = getRequestMeta(request);
+    await logAudit({ userId: session.user.id, action: 'MANUSCRIPT_CREATE', entityType: 'Manuscript', entityId: manuscript.id, details: { title: manuscript.title, status: manuscript.status }, ...meta });
     return NextResponse.json(manuscript, { status: 201 });
   } catch (error: any) {
     if (error?.code === 'P2002') {

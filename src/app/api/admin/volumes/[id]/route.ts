@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { createLogger } from '@/lib/logger';
+import { logAudit, getRequestMeta } from '@/lib/audit';
 
 const logger = createLogger('AdminVolume');
 
@@ -41,6 +42,8 @@ export async function PUT(
       },
     });
 
+    const meta = getRequestMeta(request);
+    await logAudit({ userId: session.user.id, action: 'VOLUME_UPDATE', entityType: 'Volume', entityId: id, details: { number: volume.number, year: volume.year, isPublished: volume.isPublished }, ...meta });
     return NextResponse.json(volume);
   } catch (error) {
     logger.error('Error updating volume', error);
@@ -60,7 +63,8 @@ export async function DELETE(
 
     const { id } = await params;
     await prisma.volume.delete({ where: { id } });
-
+    const meta = getRequestMeta(request);
+    await logAudit({ userId: session.user.id, action: 'VOLUME_DELETE', entityType: 'Volume', entityId: id, ...meta });
     return NextResponse.json({ message: 'Volume deleted successfully' });
   } catch (error) {
     logger.error('Error deleting volume', error);
