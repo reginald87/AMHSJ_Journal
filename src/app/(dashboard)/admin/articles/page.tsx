@@ -24,7 +24,6 @@ interface Article {
   volume?: { id: string; number: number; year: number; title?: string | null };
   authors: { firstName: string; lastName: string; isCorresponding: boolean }[];
   manuscript?: { id: string; status: string } | null;
-  _count?: { articleViews: number; citations: number };
 }
 
 interface Volume {

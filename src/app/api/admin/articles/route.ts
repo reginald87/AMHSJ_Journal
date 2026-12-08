@@ -32,9 +32,8 @@ export async function GET(request: NextRequest) {
       where,
       include: {
         volume: { select: { id: true, number: true, year: true, title: true } },
-        authors: { orderBy: { sortOrder: 'asc' }, select: { firstName: true, lastName: true, email: true, isCorresponding: true } },
+        authors: { orderBy: { position: 'asc' }, select: { firstName: true, lastName: true, email: true, isCorresponding: true } },
         manuscript: { select: { id: true, status: true, correspondingAuthor: { select: { firstName: true, lastName: true, email: true } } } },
-        _count: { select: { articleViews: true, citations: true } },
       },
       orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
       take: 500,
