@@ -71,6 +71,8 @@ function formatArticleType(t: string): string {
   return t.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+const PAGE_SIZE = 12;
+
 export function ArticlesBrowser({
   articles,
   volumeTree,
@@ -88,6 +90,7 @@ export function ArticlesBrowser({
     searchParams.get('types') ? searchParams.get('types')!.split(',') : []
   );
   const [showSidebar, setShowSidebar] = useState(false);
+  const [page, setPage] = useState(Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1));
 
   const updateURL = useCallback(
     (updates: Record<string, string | null>) => {
@@ -105,36 +108,42 @@ export function ArticlesBrowser({
     [router, searchParams]
   );
 
+  const setPageAndUrl = (p: number) => {
+    setPage(p);
+    updateURL({ page: p > 1 ? String(p) : null });
+  };
+
   const handleSearchChange = (value: string) => {
     setQuery(value);
-    updateURL({ q: value || null });
+    setPage(1);
+    updateURL({ q: value || null, page: null });
   };
 
   const handleSortChange = (value: SortOption) => {
     setSort(value);
-    updateURL({ sort: value !== 'latest' ? value : null });
+    setPage(1);
+    updateURL({ sort: value !== 'latest' ? value : null, page: null });
   };
 
   const handleVolumeSelect = (volId: string) => {
-    if (selectedVolume === volId) {
-      setSelectedVolume(null);
-      updateURL({ volume: null });
-    } else {
-      setSelectedVolume(volId);
-      updateURL({ volume: volId });
-    }
+    const next = selectedVolume === volId ? null : volId;
+    setSelectedVolume(next);
+    setPage(1);
+    updateURL({ volume: next, page: null });
   };
 
   const handleAuthorSelect = (authorName: string) => {
     const newVal = selectedAuthor === authorName ? null : authorName;
     setSelectedAuthor(newVal);
-    updateURL({ author: newVal });
+    setPage(1);
+    updateURL({ author: newVal, page: null });
   };
 
   const handleTypeToggle = (type: string) => {
     setSelectedTypes((prev) => {
       const next = prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type];
-      updateURL({ types: next.length > 0 ? next.join(',') : null });
+      setPage(1);
+      updateURL({ types: next.length > 0 ? next.join(',') : null, page: null });
       return next;
     });
   };
@@ -145,6 +154,7 @@ export function ArticlesBrowser({
     setSelectedVolume(null);
     setSelectedAuthor(null);
     setSelectedTypes([]);
+    setPage(1);
     router.replace('/articles', { scroll: false });
   };
 
@@ -190,7 +200,11 @@ export function ArticlesBrowser({
     }
 
     return sorted;
-  }, [articles, query, sort, selectedVolume, selectedAuthor, selectedTypes, volumeTree]);
+  }, [articles, query, sort, selectedVolume, selectedAuthor, selectedTypes]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paged = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const sidebarContent = (
     <div className="space-y-6">
@@ -384,7 +398,7 @@ export function ArticlesBrowser({
           </div>
         )}
 
-        {filtered.length === 0 ? (
+        {paged.length === 0 ? (
           <div className="rounded-xl border border-slate-200 bg-white py-16 text-center dark:border-navy-800 dark:bg-navy-900">
             <Search className="mx-auto mb-4 h-12 w-12 text-slate-400" />
             <h2 className="mb-2 text-xl font-semibold text-navy-900 dark:text-white">
@@ -406,32 +420,71 @@ export function ArticlesBrowser({
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-            {filtered.map((article) => (
-              <ArticleCard
-                key={article.id}
-                article={{
-                  id: article.id,
-                  slug: article.slug,
-                  title: article.title,
-                  articleType: article.articleType,
-                  shortTitle: article.shortTitle,
-                  publishedAt: article.publishedAt ? new Date(article.publishedAt) : null,
-                  authors: article.authors,
-                  volume: {
-                    number: article.volume.number,
-                    year: article.volume.year,
-                  },
-                }}
-              />
-            ))}
-          </div>
-        )}
-
-        {filtered.length > 0 && (
-          <div className="mt-8 text-center text-sm text-slate-500 dark:text-slate-400">
-            Showing {filtered.length} of {articles.length} articles
-          </div>
+          <>
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+              {paged.map((article) => (
+                <ArticleCard
+                  key={article.id}
+                  article={{
+                    id: article.id,
+                    slug: article.slug,
+                    title: article.title,
+                    articleType: article.articleType,
+                    shortTitle: article.shortTitle,
+                    publishedAt: article.publishedAt ? new Date(article.publishedAt) : null,
+                    authors: article.authors,
+                    volume: {
+                      number: article.volume.number,
+                      year: article.volume.year,
+                    },
+                  }}
+                />
+              ))}
+            </div>
+            <div className="mt-8 flex flex-col items-center gap-3">
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Showing {(safePage - 1) * PAGE_SIZE + 1}-{Math.min(safePage * PAGE_SIZE, filtered.length)} of {filtered.length} articles
+              </p>
+              {totalPages > 1 && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPageAndUrl(Math.max(1, safePage - 1))}
+                    disabled={safePage <= 1}
+                    className="px-3 py-2 rounded-lg border border-slate-200 dark:border-navy-700 text-sm font-medium text-navy-900 dark:text-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-navy-800"
+                  >
+                    Previous
+                  </button>
+                  {Array.from({ length: totalPages }, (_, i) => i + 1)
+                    .filter((n) => n === 1 || n === totalPages || Math.abs(n - safePage) <= 1)
+                    .map((n, idx, arr) => (
+                      <span key={n} className="flex items-center gap-2">
+                        {idx > 0 && arr[idx - 1] !== n - 1 && <span className="text-slate-400 px-1">…</span>}
+                        <button
+                          type="button"
+                          onClick={() => setPageAndUrl(n)}
+                          className={`min-w-9 px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${
+                            n === safePage
+                              ? 'bg-navy-900 text-white border-navy-900 dark:bg-gold-500 dark:text-navy-950 dark:border-gold-500'
+                              : 'border-slate-200 dark:border-navy-700 text-navy-900 dark:text-white hover:bg-slate-50 dark:hover:bg-navy-800'
+                          }`}
+                        >
+                          {n}
+                        </button>
+                      </span>
+                    ))}
+                  <button
+                    type="button"
+                    onClick={() => setPageAndUrl(Math.min(totalPages, safePage + 1))}
+                    disabled={safePage >= totalPages}
+                    className="px-3 py-2 rounded-lg border border-slate-200 dark:border-navy-700 text-sm font-medium text-navy-900 dark:text-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-navy-800"
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+            </div>
+          </>
         )}
       </div>
     </div>
