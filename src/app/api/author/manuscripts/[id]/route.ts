@@ -27,9 +27,12 @@ export async function GET(
         correspondingAuthor: { select: { firstName: true, lastName: true, email: true } },
         authors: { select: { firstName: true, lastName: true, email: true } },
         assignedEditor: { select: { firstName: true, lastName: true } },
-        reviews: { select: { id: true, status: true, decision: true } },
-        files: true,
-        versions: true,
+        reviews: {
+          select: { id: true, status: true, decision: true, commentsToAuthor: true, submittedAt: true, attachmentUrl: true, attachmentName: true },
+          orderBy: { submittedAt: 'desc' },
+        },
+        files: { orderBy: { uploadedAt: 'desc' } },
+        versions: { orderBy: { version: 'desc' } },
       },
     });
 

@@ -411,6 +411,8 @@ model Review {
   commentsToEditor  String?
   commentsToAuthor  String?
   confidentialNotes String?
+  attachmentUrl     String?
+  attachmentName    String?
   submittedAt       DateTime?
   dueDate           DateTime
   createdAt         DateTime          @default(now())

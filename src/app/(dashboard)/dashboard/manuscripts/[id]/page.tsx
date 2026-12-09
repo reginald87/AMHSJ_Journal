@@ -16,6 +16,8 @@ import {
   CheckCircle,
   Download,
   Tag,
+  Upload,
+  MessageSquare,
 } from 'lucide-react';
 
 interface Author {
@@ -37,9 +39,19 @@ interface ManuscriptFile {
 
 interface Version {
   id: string;
-  versionNumber: number;
+  version: number;
   createdAt: string;
-  notes?: string;
+  changeNotes?: string;
+}
+
+interface ReviewFeedback {
+  id: string;
+  status: string;
+  decision?: string;
+  commentsToAuthor?: string | null;
+  submittedAt?: string | null;
+  attachmentUrl?: string | null;
+  attachmentName?: string | null;
 }
 
 interface Manuscript {
@@ -49,10 +61,11 @@ interface Manuscript {
   articleType: string;
   section?: string;
   abstract?: string;
-  keywords?: string[];
+  keywords?: string | string[];
   authors?: Author[];
   files?: ManuscriptFile[];
   versions?: Version[];
+  reviews?: ReviewFeedback[];
   submittedAt: string;
   updatedAt: string;
   correspondingAuthor?: Author;
@@ -88,6 +101,37 @@ export default function ManuscriptDetailPage() {
   const [manuscript, setManuscript] = useState<Manuscript | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [revisionFile, setRevisionFile] = useState<File | null>(null);
+  const [changeNotes, setChangeNotes] = useState('');
+  const [uploading, setUploading] = useState(false);
+
+  const refresh = async () => {
+    const res = await fetch(`/api/author/manuscripts/${id}`);
+    if (!res.ok) throw new Error('Not found');
+    setManuscript(await res.json());
+  };
+
+  const handleRevisionUpload = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!revisionFile) { toast.error('Select a revised manuscript file'); return; }
+    try {
+      setUploading(true);
+      const form = new FormData();
+      form.append('file', revisionFile);
+      form.append('changeNotes', changeNotes);
+      const res = await fetch(`/api/author/manuscripts/${id}/revision`, { method: 'POST', body: form });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Upload failed');
+      toast.success('Revision uploaded');
+      setRevisionFile(null);
+      setChangeNotes('');
+      await refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to upload revision');
+    } finally {
+      setUploading(false);
+    }
+  };
 
   useEffect(() => {
     async function fetchManuscript() {
@@ -263,21 +307,24 @@ export default function ManuscriptDetailPage() {
                 </div>
               )}
 
-              {manuscript.keywords && manuscript.keywords.length > 0 && (
-                <div>
-                  <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-2 flex items-center gap-1">
-                    <Tag className="w-4 h-4" />
-                    Keywords
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {manuscript.keywords.map((kw, i) => (
-                      <Badge key={i} variant="outline" size="sm">
-                        {kw}
-                      </Badge>
-                    ))}
+              {(() => {
+                const kws = Array.isArray(manuscript.keywords)
+                  ? manuscript.keywords
+                  : (manuscript.keywords ? String(manuscript.keywords).split(',').map(s => s.trim()).filter(Boolean) : []);
+                return kws.length > 0 ? (
+                  <div>
+                    <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-2 flex items-center gap-1">
+                      <Tag className="w-4 h-4" />
+                      Keywords
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {kws.map((kw, i) => (
+                        <Badge key={i} variant="outline" size="sm">{kw}</Badge>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
+                ) : null;
+              })()}
             </CardContent>
           </Card>
 
@@ -317,6 +364,34 @@ export default function ManuscriptDetailPage() {
                     </div>
                   ))}
                 </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Reviewer Feedback */}
+          {manuscript.reviews && manuscript.reviews.some((r) => r.commentsToAuthor || r.attachmentUrl) && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <MessageSquare className="w-5 h-5 text-gold-600" />
+                  Reviewer Feedback
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {manuscript.reviews.filter(r => r.commentsToAuthor || r.attachmentUrl).map((r) => (
+                  <div key={r.id} className="p-3 rounded-lg bg-slate-50 dark:bg-navy-800 border border-slate-200 dark:border-navy-700">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <Badge variant={getStatusVariant(r.decision || r.status)} size="sm">{(r.decision || r.status || '').replace(/_/g,' ')}</Badge>
+                      {r.submittedAt && <span className="text-xs text-slate-500">{formatDate(r.submittedAt)}</span>}
+                    </div>
+                    {r.commentsToAuthor && <p className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap">{r.commentsToAuthor}</p>}
+                    {r.attachmentUrl && (
+                      <a href={r.attachmentUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-gold-600 hover:underline mt-2">
+                        <Download className="w-4 h-4" /> {r.attachmentName || 'Download review file'}
+                      </a>
+                    )}
+                  </div>
+                ))}
               </CardContent>
             </Card>
           )}
@@ -361,6 +436,41 @@ export default function ManuscriptDetailPage() {
               </CardContent>
             </Card>
           )}
+
+          {/* Upload Revision */}
+          {['UNDER_REVISION', 'SUBMITTED', 'UNDER_REVIEW'].includes(manuscript.status) && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Upload className="w-5 h-5 text-gold-600" />
+                  Upload Revised Manuscript
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleRevisionUpload} className="space-y-3">
+                  <p className="text-sm text-slate-600 dark:text-slate-400">Upload a corrected version. This will be recorded as a new version and sent to the editor for review.</p>
+                  <input
+                    type="file"
+                    accept=".pdf,.doc,.docx"
+                    onChange={(e) => setRevisionFile(e.target.files?.[0] || null)}
+                    className="block w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-navy-900 file:text-white hover:file:bg-navy-800"
+                  />
+                  <textarea
+                    value={changeNotes}
+                    onChange={(e) => setChangeNotes(e.target.value)}
+                    placeholder="Notes describing changes made (optional)"
+                    className="w-full rounded-lg border border-slate-300 dark:border-navy-700 bg-white dark:bg-navy-900 px-3 py-2 text-sm"
+                    rows={3}
+                  />
+                  <div className="flex justify-end">
+                    <Button type="submit" loading={uploading} disabled={!revisionFile}>
+                      <Upload className="w-4 h-4" /> Upload Revision
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          )}
         </div>
 
         {/* Sidebar: Version History */}
@@ -379,12 +489,12 @@ export default function ManuscriptDetailPage() {
                     >
                       <div className="flex items-center justify-between">
                         <p className="text-sm font-medium text-navy-900 dark:text-white">
-                          Version {v.versionNumber}
+                          Version {v.version}
                         </p>
                         <p className="text-xs text-slate-500">{formatDate(v.createdAt)}</p>
                       </div>
-                      {v.notes && (
-                        <p className="text-xs text-slate-500 mt-1">{v.notes}</p>
+                      {v.changeNotes && (
+                        <p className="text-xs text-slate-500 mt-1">{v.changeNotes}</p>
                       )}
                     </div>
                   ))}

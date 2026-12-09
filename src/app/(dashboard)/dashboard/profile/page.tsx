@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Input, Textarea } from '@/components/ui/Input';
 import { toast } from 'sonner';
-import { User, Save } from 'lucide-react';
+import { User, Save, Lock } from 'lucide-react';
 
 export default function ProfilePage() {
   const { data: session, update } = useSession() as { data: ExtendedSession | null; update: (...args: unknown[]) => Promise<unknown> };
@@ -23,6 +23,8 @@ export default function ProfilePage() {
     country: '',
     bio: '',
   });
+  const [pw, setPw] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [pwSaving, setPwSaving] = useState(false);
 
   const [initialized, setInitialized] = useState(false);
 
@@ -61,6 +63,28 @@ export default function ProfilePage() {
       toast.error('Failed to update profile');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handlePasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pw.newPassword.length < 8) { toast.error('New password must be at least 8 characters'); return; }
+    if (pw.newPassword !== pw.confirmPassword) { toast.error('Passwords do not match'); return; }
+    try {
+      setPwSaving(true);
+      const res = await fetch('/api/user/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword: pw.currentPassword, newPassword: pw.newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed');
+      setPw({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      toast.success('Password updated successfully');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to update password');
+    } finally {
+      setPwSaving(false);
     }
   };
 
@@ -180,6 +204,51 @@ export default function ProfilePage() {
               <Button type="submit" loading={saving}>
                 <Save className="w-4 h-4" />
                 Save Changes
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Lock className="w-5 h-5 text-gold-600" />
+            Change Password
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handlePasswordChange} className="space-y-4">
+            <Input
+              label="Current Password"
+              type="password"
+              value={pw.currentPassword}
+              onChange={(e) => setPw((p) => ({ ...p, currentPassword: e.target.value }))}
+              placeholder="Enter current password"
+              required
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                label="New Password"
+                type="password"
+                value={pw.newPassword}
+                onChange={(e) => setPw((p) => ({ ...p, newPassword: e.target.value }))}
+                placeholder="At least 8 characters"
+                required
+              />
+              <Input
+                label="Confirm New Password"
+                type="password"
+                value={pw.confirmPassword}
+                onChange={(e) => setPw((p) => ({ ...p, confirmPassword: e.target.value }))}
+                placeholder="Re-enter new password"
+                required
+              />
+            </div>
+            <div className="flex justify-end pt-2">
+              <Button type="submit" loading={pwSaving}>
+                <Lock className="w-4 h-4" />
+                Update Password
               </Button>
             </div>
           </form>

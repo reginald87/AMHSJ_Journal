@@ -87,6 +87,7 @@ export function Sidebar({ isOpen, onClose, collapsed, onToggleCollapse }: Sideba
         { href: '/admin/analytics', label: 'Analytics', icon: <BarChart3 className="w-5 h-5" /> },
         { href: '/admin/settings', label: 'Settings', icon: <Settings className="w-5 h-5" /> },
         { href: '/dashboard/notifications', label: 'Notifications', icon: <Bell className="w-5 h-5" /> },
+        { href: '/dashboard/profile', label: 'Profile & Password', icon: <User className="w-5 h-5" /> },
       ],
     },
   ];
@@ -106,6 +107,7 @@ export function Sidebar({ isOpen, onClose, collapsed, onToggleCollapse }: Sideba
         { href: '/editor/volumes', label: 'Volumes', icon: <BookOpen className="w-5 h-5" /> },
         { href: '/editor/messages', label: 'Messages', icon: <Mail className="w-5 h-5" /> },
         { href: '/dashboard/notifications', label: 'Notifications', icon: <Bell className="w-5 h-5" /> },
+        { href: '/dashboard/profile', label: 'Profile & Password', icon: <User className="w-5 h-5" /> },
       ],
     },
   ];
@@ -118,6 +120,7 @@ export function Sidebar({ isOpen, onClose, collapsed, onToggleCollapse }: Sideba
         { href: '/reviewer/assigned', label: 'Assigned Reviews', icon: <Search className="w-5 h-5" /> },
         { href: '/reviewer/history', label: 'Review History', icon: <Archive className="w-5 h-5" /> },
         { href: '/dashboard/notifications', label: 'Notifications', icon: <Bell className="w-5 h-5" /> },
+        { href: '/dashboard/profile', label: 'Profile & Password', icon: <User className="w-5 h-5" /> },
       ],
     },
   ];
@@ -148,6 +151,7 @@ export function Sidebar({ isOpen, onClose, collapsed, onToggleCollapse }: Sideba
         { href: '/admin/manuscripts', label: 'Manuscripts', icon: <FileText className="w-5 h-5" /> },
         { href: '/editor-assistant/publish', label: 'Publish', icon: <BookOpen className="w-5 h-5" /> },
         { href: '/dashboard/notifications', label: 'Notifications', icon: <Bell className="w-5 h-5" /> },
+        { href: '/dashboard/profile', label: 'Profile & Password', icon: <User className="w-5 h-5" /> },
       ],
     },
   ];

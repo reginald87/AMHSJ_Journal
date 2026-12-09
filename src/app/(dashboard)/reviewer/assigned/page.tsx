@@ -30,7 +30,7 @@ import {
 } from '@/components/ui/Table';
 import { formatDate, getStatusVariant } from '@/lib/utils';
 import { toast } from 'sonner';
-import { Send, Clock, FileText, CheckCircle, Download } from 'lucide-react';
+import { Send, Clock, FileText, CheckCircle, Download, Upload } from 'lucide-react';
 
 interface Invitation {
   id: string;
@@ -102,6 +102,7 @@ export default function ReviewerAssignedPage() {
   const [commentsToEditor, setCommentsToEditor] = useState('');
   const [commentsToAuthor, setCommentsToAuthor] = useState('');
   const [confidentialNotes, setConfidentialNotes] = useState('');
+  const [attachment, setAttachment] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
 
   const fetchData = useCallback(async () => {
@@ -149,6 +150,7 @@ export default function ReviewerAssignedPage() {
     setCommentsToEditor('');
     setCommentsToAuthor('');
     setConfidentialNotes('');
+    setAttachment(null);
     setReviewDialogOpen(true);
   };
 
@@ -163,19 +165,20 @@ export default function ReviewerAssignedPage() {
     }
     try {
       setSaving(true);
+      const form = new FormData();
+      form.append('decision', decision);
+      form.append('originality', originality);
+      form.append('methodology', methodology);
+      form.append('significance', significance);
+      form.append('clarity', clarity);
+      form.append('commentsToEditor', commentsToEditor);
+      form.append('commentsToAuthor', commentsToAuthor);
+      form.append('confidentialNotes', confidentialNotes);
+      if (attachment) form.append('attachment', attachment);
+
       const res = await fetch(`/api/reviewer/reviews/${reviewTarget.id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          decision,
-          originality: Number(originality),
-          methodology: Number(methodology),
-          significance: Number(significance),
-          clarity: Number(clarity),
-          commentsToEditor,
-          commentsToAuthor,
-          confidentialNotes,
-        }),
+        body: form,
       });
       if (!res.ok) throw new Error('Failed');
       toast.success('Review submitted successfully');
@@ -391,6 +394,20 @@ export default function ReviewerAssignedPage() {
               value={confidentialNotes}
               onChange={(e) => setConfidentialNotes(e.target.value)}
             />
+
+            <div>
+              <p className="text-sm font-medium text-navy-900 dark:text-white mb-1">Upload Review (optional)</p>
+              <label className="flex items-center gap-2 px-3 py-2 border border-slate-300 dark:border-navy-700 rounded-lg cursor-pointer text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-navy-800">
+                <Upload className="w-4 h-4" />
+                <span className="truncate">{attachment ? attachment.name : 'Attach reviewed file (PDF/DOC/DOCX)'}</span>
+                <input
+                  type="file"
+                  className="hidden"
+                  accept=".pdf,.doc,.docx,.txt"
+                  onChange={(e) => setAttachment(e.target.files?.[0] || null)}
+                />
+              </label>
+            </div>
           </div>
           <DialogFooter>
             <DialogClose />
